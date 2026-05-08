@@ -1,0 +1,11 @@
+services:
+  goose-server:
+    build: .
+    container_name: goose-server
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-2083}:${SERVER_PORT:-2083}"
+    environment:
+      - TUNNEL_KEY=${TUNNEL_KEY}
+      - SERVER_PORT=${SERVER_PORT:-2083}
+      - DEBUG_TIMING=${DEBUG_TIMING:-false}
