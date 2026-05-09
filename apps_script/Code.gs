@@ -9,7 +9,7 @@
 //
 // Replace RELAY_URL with your VPS address before deploying.
 
-const RELAY_URL = 'http://YOUR.VPS.IP:2083/tunnel';
+const RELAY_URL = 'http://YOUR.VPS.IP/tunnel';
 const FORWARDER_VERSION = 1;
 const PROTOCOL_VERSION = 1;
 
