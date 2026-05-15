@@ -94,7 +94,7 @@ const (
 	// base64 inflation and crypto/header overhead, comfortably under the 32MB
 	// client cap with margin to absorb a final overshooting frame from the
 	// last drained session.
-	maxResponseBytesPreEncode = 22 * 1024 * 1024
+	maxResponseBytesPreEncode = 512*1024
 
 	// dialFailureBackoff is how long we suppress repeated SYN dial attempts to a
 	// target after a structural network/DNS failure.
@@ -346,7 +346,7 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 			// 25ms wait there compounds latency across every TLS round-trip.
 			// Urgent batches (RSTs, first downstream after SYN) skip coalesce
 			// unconditionally so connection setup is not delayed.
-			if !urgent && len(txFrames) > coalesceMinFrames && totalBytes < 512*1024 {
+			if !urgent && len(txFrames) > coalesceMinFrames && totalBytes < maxResponseBytesPreEncode {
 				coalesceDeadline := time.Now().Add(s.coalesceDuration(len(txFrames)))
 			coalesceLoop:
 				for {
