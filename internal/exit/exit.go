@@ -108,7 +108,7 @@ const (
 	// etc.), and the server slowly grinds to a halt over multiple disconnect
 	// cycles. 10 minutes is long enough to tolerate quiet streaming sessions
 	// (large download with no client→server traffic) without false-positives.
-	idleSessionTimeout = 10 * time.Minute
+	idleSessionTimeout = 30 * time.Minute
 
 	// idleGCInterval is how often the cleanup loop scans for orphaned sessions.
 	idleGCInterval = 60 * time.Second
