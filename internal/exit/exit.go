@@ -346,7 +346,7 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 			// 25ms wait there compounds latency across every TLS round-trip.
 			// Urgent batches (RSTs, first downstream after SYN) skip coalesce
 			// unconditionally so connection setup is not delayed.
-			if !urgent && len(txFrames) > coalesceMinFrames && totalBytes < maxResponseBytesPreEncode {
+			if !urgent && len(txFrames) > coalesceMinFrames && totalBytes < 512*1024 {
 				coalesceDeadline := time.Now().Add(s.coalesceDuration(len(txFrames)))
 			coalesceLoop:
 				for {
