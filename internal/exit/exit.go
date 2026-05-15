@@ -98,7 +98,7 @@ const (
 
 	// dialFailureBackoff is how long we suppress repeated SYN dial attempts to a
 	// target after a structural network/DNS failure.
-	dialFailureBackoff = 2 * time.Second
+	dialFailureBackoff = 500 * time.Millisecond
 
 	// idleSessionTimeout caps how long a session can go without any client-side
 	// frame before we declare it orphaned and force-close the upstream.
@@ -895,9 +895,9 @@ func isBackoffEligibleDialErr(err error) bool {
 	if !errors.As(err, &opErr) {
 		return false
 	}
-	if opErr.Timeout() {
-		return true
-	}
+	// if opErr.Timeout() {
+	// 	return true
+	// }
 	var errno syscall.Errno
 	if !errors.As(opErr, &errno) {
 		return false
