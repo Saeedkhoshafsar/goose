@@ -55,7 +55,7 @@ const (
 
 	// coalesceWindow lets us gather a few more frames before responding, which
 	// improves throughput for video streams under higher RTT links.
-	coalesceWindow = 25 * time.Millisecond
+	coalesceWindow = 10 * time.Millisecond
 
 	// coalesceWindowBusy is used when many sessions are active concurrently:
 	// under high fan-out the next batch fills within a few ms, so 25ms of
