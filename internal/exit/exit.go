@@ -63,7 +63,7 @@ const (
 	// session count is above busySessionThreshold and b) the current batch
 	// is not already large (>= maxDrainFramesPerBatch/2) — large batches
 	// are bulk-dominant and benefit more from full coalesce.
-	coalesceWindowBusy = 10 * time.Millisecond
+	coalesceWindowBusy = 5 * time.Millisecond
 
 	// smallBatchThreshold is the total payload size below which a drain batch
 	// is considered interactive and skips coalescing for immediate delivery.
