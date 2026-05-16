@@ -65,6 +65,12 @@ const (
 	// are bulk-dominant and benefit more from full coalesce.
 	coalesceWindowBusy = 10 * time.Millisecond
 
+	// smallBatchThreshold is the total payload size below which a drain batch
+	// is considered interactive and skips coalescing for immediate delivery.
+	// Batches smaller than this (page loads, real-time feeds) get sent
+	// immediately; larger batches (downloads, video) still benefit from coalescing.
+	smallBatchThreshold = 100 * 1024
+
 	// coalesceMinFrames is the minimum number of frames in a drain before we
 	// bother waiting coalesceWindow. Batches at or below this threshold are
 	// almost certainly interactive (TLS handshake, HTTP control frames) and
@@ -340,10 +346,7 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 			for _, f := range txFrames {
 				totalBytes += len(f.Payload)
 			}
-
-			// smallBatchThreshold is the total payload size below which a drain batch
-            // is considered interactive and skips coalescing for immediate delivery.
-            smallBatchThreshold = 75 * 1024
+			
 			// Coalesce bursts into one response to reduce per-request overhead,
 			// but only when the batch is large enough to be bulk/video traffic.
 			// Small batches (≤ coalesceMinFrames) are interactive; adding a
