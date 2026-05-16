@@ -33,7 +33,7 @@ const (
 	// blocking: when YouTube opens 4-6 parallel connections, later SYNs
 	// are delayed by ActiveDrainWindow × (position in queue), easily
 	// pushing total setup time past the player's ~7s abort threshold.
-	ActiveDrainWindow = 350 * time.Millisecond
+	ActiveDrainWindow = 200 * time.Millisecond
 
 	// LongPollWindow is how long the handler holds open a request waiting for
 	// downstream bytes. UrlFetchApp has a practical read timeout of ~10s, so
@@ -63,7 +63,7 @@ const (
 	// session count is above busySessionThreshold and b) the current batch
 	// is not already large (>= maxDrainFramesPerBatch/2) — large batches
 	// are bulk-dominant and benefit more from full coalesce.
-	coalesceWindowBusy = 5 * time.Millisecond
+	coalesceWindowBusy = 3 * time.Millisecond
 
 	// smallBatchThreshold is the total payload size below which a drain batch
 	// is considered interactive and skips coalescing for immediate delivery.
@@ -75,7 +75,7 @@ const (
 	// bother waiting coalesceWindow. Batches at or below this threshold are
 	// almost certainly interactive (TLS handshake, HTTP control frames) and
 	// adding 25ms per hop compounds visibly across round-trips.
-	coalesceMinFrames = 4
+	coalesceMinFrames = 2
 
 	// maxDrainFramesPerSession keeps one hot session from dominating an entire
 	// response batch when many interactive sessions are active concurrently.
@@ -87,7 +87,7 @@ const (
 
 	// Under high fan-out (mobile apps opening many parallel connections), allow
 	// a larger but still bounded batch to reduce queueing delay.
-	busySessionThreshold       = 24
+	busySessionThreshold       = 16
 	maxDrainFramesPerBatchBusy = 144
 
 	// maxResponseBytesPreEncode bounds the total payload bytes packed into one
