@@ -340,13 +340,17 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 			for _, f := range txFrames {
 				totalBytes += len(f.Payload)
 			}
+
+			// smallBatchThreshold is the total payload size below which a drain batch
+            // is considered interactive and skips coalescing for immediate delivery.
+            smallBatchThreshold = 75 * 1024
 			// Coalesce bursts into one response to reduce per-request overhead,
 			// but only when the batch is large enough to be bulk/video traffic.
 			// Small batches (≤ coalesceMinFrames) are interactive; adding a
 			// 25ms wait there compounds latency across every TLS round-trip.
 			// Urgent batches (RSTs, first downstream after SYN) skip coalesce
 			// unconditionally so connection setup is not delayed.
-			if !urgent && len(txFrames) > coalesceMinFrames && totalBytes < maxResponseBytesPreEncode {
+			if !urgent && len(txFrames) > coalesceMinFrames && totalBytes > smallBatchThreshold && totalBytes < maxResponseBytesPreEncode {
 				coalesceDeadline := time.Now().Add(s.coalesceDuration(len(txFrames)))
 				// Use a single reusable timer instead of time.After to avoid
 				// allocating a new timer (and leaking it) on every iteration.
