@@ -58,7 +58,7 @@ const (
 	coalesceWindow = 10 * time.Millisecond
 
 	// coalesceWindowBusy is used when many sessions are active concurrently:
-	// under high fan-out the next batch fills within a few ms, so 25ms of
+	// under high fan-out the next batch fills within a few ms, so 3ms of
 	// extra accumulation is pure tail latency. Only applied when a) the
 	// session count is above busySessionThreshold and b) the current batch
 	// is not already large (>= maxDrainFramesPerBatch/2) — large batches
@@ -74,7 +74,7 @@ const (
 	// coalesceMinFrames is the minimum number of frames in a drain before we
 	// bother waiting coalesceWindow. Batches at or below this threshold are
 	// almost certainly interactive (TLS handshake, HTTP control frames) and
-	// adding 25ms per hop compounds visibly across round-trips.
+	// adding 10ms per hop compounds visibly across round-trips.
 	coalesceMinFrames = 2
 
 	// maxDrainFramesPerSession keeps one hot session from dominating an entire
@@ -85,9 +85,11 @@ const (
 	// one poll does not become a very large base64 body under high concurrency.
 	maxDrainFramesPerBatch = 48
 
-	// Under high fan-out (mobile apps opening many parallel connections), allow
-	// a larger but still bounded batch to reduce queueing delay.
-	busySessionThreshold       = 16
+	// busySessionThreshold is intentionally lower than the carrier's value (24):
+    // downloads are typically larger than uploads, so the server enters busy mode
+    // earlier to produce bigger downstream batches without waiting for the
+    // full client-side fan-out to materialize.
+    busySessionThreshold = 16
 	maxDrainFramesPerBatchBusy = 144
 
 	// maxResponseBytesPreEncode bounds the total payload bytes packed into one
@@ -96,9 +98,9 @@ const (
 	// byte-level budget, a busy-mode batch (144 × 256KB = 36MB raw → ~48MB
 	// base64) can exceed both ceilings — the client logs "relay response too
 	// large; dropping batch" and the entire batch is silently lost (issue #22),
-	// which manifests as stalled downloads. 22MB raw → ~30MB on the wire after
-	// base64 inflation and crypto/header overhead, comfortably under the 32MB
-	// client cap with margin to absorb a final overshooting frame from the
+	// which manifests as stalled downloads. 3MB raw → ~4MB on the wire after
+	// base64 inflation and crypto/header overhead; well under the 32MB client
+	// cap and leaves ample headroom for a final overshooting frame from the
 	// last drained session.
 	maxResponseBytesPreEncode = 3 * 1024 * 1024
 
@@ -112,7 +114,7 @@ const (
 	// network drop): without this the upstream goroutines and TCP connections
 	// stay alive indefinitely for any persistent target (Telegram, websockets,
 	// etc.), and the server slowly grinds to a halt over multiple disconnect
-	// cycles. 10 minutes is long enough to tolerate quiet streaming sessions
+	// cycles. 30 minutes is long enough to tolerate quiet streaming sessions
 	// (large download with no client→server traffic) without false-positives.
 	idleSessionTimeout = 30 * time.Minute
 
@@ -337,6 +339,16 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 	// Active batches use a shorter wait to avoid stalling unrelated sessions,
 	// while empty polls keep long-poll behavior for push responsiveness.
 	deadline := time.Now().Add(s.drainWindow(rxFrames))
+
+	// Single reusable timer for the long-poll wait; created once and Reset
+	// each iteration so we never allocate a new timer (and leak its channel
+	// until GC) on each pass. Created in a stopped state via an immediate
+	// Stop+drain so the first Reset below arms it cleanly.
+	longPollTimer := time.NewTimer(0)
+	if !longPollTimer.Stop() {
+		<-longPollTimer.C
+	}
+	defer longPollTimer.Stop()
 	for {
 		txFrames, urgent := s.drainAll(clientID, maxResponseBytesPreEncode)
 		if len(txFrames) > 0 {
@@ -350,20 +362,27 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 			// Coalesce bursts into one response to reduce per-request overhead,
 			// but only when the batch is large enough to be bulk/video traffic.
 			// Small batches (≤ coalesceMinFrames) are interactive; adding a
-			// 25ms wait there compounds latency across every TLS round-trip.
+			// 10ms wait there compounds latency across every TLS round-trip.
 			// Urgent batches (RSTs, first downstream after SYN) skip coalesce
 			// unconditionally so connection setup is not delayed.
 			if !urgent && len(txFrames) > coalesceMinFrames && totalBytes > smallBatchThreshold && totalBytes < maxResponseBytesPreEncode {
 				coalesceDeadline := time.Now().Add(s.coalesceDuration(len(txFrames)))
-				// Use a single reusable timer instead of time.After to avoid
-				// allocating a new timer (and leaking it) on every iteration.
+				// Single timer, Reset each iteration; avoids allocating a new
+				// timer on every coalesce wake. The channel is always drained
+				// in the wakeCh branch before the next Reset, so Reset is
+				// always called on a stopped, empty timer.
+				// IMPORTANT: at the deadline-exceeded break we call Stop()
+				// without draining. The timer may be running (first iteration)
+				// or already stopped+drained (after a wakeCh). An unconditional
+				// drain would deadlock in the second case.
 				coalesceTimer := time.NewTimer(time.Until(coalesceDeadline))
 			coalesceLoop:
 				for {
 					if time.Now().After(coalesceDeadline) || totalBytes >= maxResponseBytesPreEncode {
-						if !coalesceTimer.Stop() {
-							<-coalesceTimer.C
-						}
+						// Stop only — no drain. Timer is either still running
+						// (Stop cancels it, channel stays empty) or already
+						// stopped+drained from a prior wakeCh (Stop is a no-op).
+						coalesceTimer.Stop()
 						break coalesceLoop
 					}
 					coalesceTimer.Reset(time.Until(coalesceDeadline))
@@ -372,6 +391,7 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 						coalesceTimer.Stop()
 						return
 					case <-wakeCh:
+						// Drain the channel so the next Reset starts clean.
 						if !coalesceTimer.Stop() {
 							<-coalesceTimer.C
 						}
@@ -411,12 +431,10 @@ func (s *Server) handleTunnel(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write(respBody)
 			return
 		}
-		// Use a single reusable timer for the long-poll wait to avoid
-		// creating a new channel (and leaking it until GC) each iteration.
-		longPollTimer := time.NewTimer(remaining)
+		longPollTimer.Reset(remaining)
 		select {
 		case <-r.Context().Done():
-			longPollTimer.Stop()
+			// defer longPollTimer.Stop() handles cleanup.
 			return
 		case <-wakeCh:
 			if !longPollTimer.Stop() {
@@ -445,9 +463,9 @@ func (s *Server) drainWindow(rxFrames []*frame.Frame) time.Duration {
 
 // coalesceDuration picks the coalesce window for the current drain. Under
 // high session fan-out we shrink the window: the next batch fills within
-// a few ms anyway, and 25ms of extra accumulation per response just adds
+// a few ms anyway, and 10ms of extra accumulation per response just adds
 // tail latency. Large batches (already half-full or more) keep the full
-// 25ms because they are bulk-dominant and benefit from extra throughput.
+// 10ms because they are bulk-dominant and benefit from extra throughput.
 func (s *Server) coalesceDuration(currentFrames int) time.Duration {
 	s.mu.Lock()
 	sessionCount := len(s.sessions)
