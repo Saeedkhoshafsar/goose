@@ -1068,7 +1068,7 @@ func (c *Client) releaseIdlePollSlot() {
 // (chat messages, ACKs, DNS queries, TLS handshake records) where the
 // round-trip latency dominates and batching provides no throughput benefit.
 // 1400 bytes ≈ one typical TLS record / Telegram message.
-const smallFrameThreshold = 4096
+const smallFrameThreshold = 75 * 1024
 
 // kick broadcasts to all idle poll workers. Safe to call from any goroutine.
 //
