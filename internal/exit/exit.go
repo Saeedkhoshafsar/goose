@@ -34,7 +34,7 @@ const (
 	// blocking: when YouTube opens 4-6 parallel connections, later SYNs
 	// are delayed by ActiveDrainWindow × (position in queue), easily
 	// pushing total setup time past the player's ~7s abort threshold.
-	ActiveDrainWindow = 1000 * time.Millisecond
+	ActiveDrainWindow = 200 * time.Millisecond
 
 	// LongPollWindow is the base duration for idle long-polls. The actual
 	// window is jittered ±1.5s by pollWindow() to avoid a predictable
@@ -95,7 +95,7 @@ const (
 	// base64 inflation and crypto/header overhead; well under the 32MB client
 	// cap and leaves ample headroom for a final overshooting frame from the
 	// last drained session.
-	maxResponseBytesPreEncode = 3 * 1024 * 1024
+	maxResponseBytesPreEncode = 2 * 1024 * 1024
 
 	// dialFailureBackoff is how long we suppress repeated SYN dial attempts to a
 	// target after a structural network/DNS failure.
