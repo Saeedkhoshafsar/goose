@@ -34,7 +34,7 @@ const (
 	// blocking: when YouTube opens 4-6 parallel connections, later SYNs
 	// are delayed by ActiveDrainWindow × (position in queue), easily
 	// pushing total setup time past the player's ~7s abort threshold.
-	ActiveDrainWindow = 200 * time.Millisecond
+	ActiveDrainWindow = 1000 * time.Millisecond
 
 	// LongPollWindow is the base duration for idle long-polls. The actual
 	// window is jittered ±1.5s by pollWindow() to avoid a predictable
