@@ -9,21 +9,55 @@
 //
 // Replace RELAY_URL with your VPS address before deploying.
 
-const RELAY_URL = 'http://YOUR.VPS.IP/tunnel';
+const RELAY_URL = 'https://YOURDOMAIN.XYZ/tunnel';
 const FORWARDER_VERSION = 1;
 const PROTOCOL_VERSION = 1;
 
 function doPost(e) {
   bumpInvocationCount_();
   const payload = (e && e.postData && e.postData.contents) || '';
-  const resp = UrlFetchApp.fetch(RELAY_URL, {
-    method: 'post',
-    contentType: 'text/plain',
-    payload: payload,
-    muteHttpExceptions: true,
-    followRedirects: false,
-    deadline: 30,  // seconds; long-poll window is kept at 8s for Apps Script stability
-  });
+
+  let resp;
+  try {
+    resp = UrlFetchApp.fetch(RELAY_URL, {
+      method: 'post',
+      contentType: 'text/plain',
+      payload: payload,
+      muteHttpExceptions: true,
+      followRedirects: false,
+      deadline: 30,  // seconds; long-poll window is kept at ~8s for Apps Script stability
+    });
+  } catch (err) {
+    // UrlFetchApp threw — VPS is unreachable or the request timed out.
+    // Apps Script cannot return non-200 status codes from ContentService, so
+    // we signal the error via a well-known body prefix that the client detects
+    // before attempting AES-GCM decryption.
+    const msg = err.message ? err.message.substring(0, 120) : 'unknown';
+    return ContentService
+      .createTextOutput('ERR_VPS_TIMEOUT:' + msg)
+      .setMimeType(ContentService.MimeType.TEXT);
+  }
+
+  const code = resp.getResponseCode();
+
+  // 502/503/504 mean the VPS is down or a proxy in front of it rejected the
+  // connection.  Signal this distinctly from a quota/auth error so the client
+  // can apply the right backoff tier (shorter than quota, longer than transient).
+  if (code === 502 || code === 503 || code === 504) {
+    return ContentService
+      .createTextOutput('ERR_VPS_UNREACHABLE:' + code)
+      .setMimeType(ContentService.MimeType.TEXT);
+  }
+
+  // Other 5xx from the VPS application layer — surface for diagnostics.
+  if (code >= 500) {
+    return ContentService
+      .createTextOutput('ERR_VPS_5XX:' + code)
+      .setMimeType(ContentService.MimeType.TEXT);
+  }
+
+  // All other responses (200, 4xx, …) are forwarded verbatim — the client's
+  // existing classifyRelayErrorBody() handles quota/auth HTML from Google.
   return ContentService
     .createTextOutput(resp.getContentText())
     .setMimeType(ContentService.MimeType.TEXT);
