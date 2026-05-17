@@ -95,7 +95,7 @@ const (
 	// base64 inflation and crypto/header overhead; well under the 32MB client
 	// cap and leaves ample headroom for a final overshooting frame from the
 	// last drained session.
-	maxResponseBytesPreEncode = 2 * 1024 * 1024
+	maxResponseBytesPreEncode = 1.5 * 1024 * 1024
 
 	// dialFailureBackoff is how long we suppress repeated SYN dial attempts to a
 	// target after a structural network/DNS failure.
