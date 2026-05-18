@@ -34,7 +34,7 @@ const (
 	// blocking: when YouTube opens 4-6 parallel connections, later SYNs
 	// are delayed by ActiveDrainWindow × (position in queue), easily
 	// pushing total setup time past the player's ~7s abort threshold.
-	ActiveDrainWindow = 350 * time.Millisecond
+	ActiveDrainWindow = 150 * time.Millisecond
 
 	// LongPollWindow is the base duration for idle long-polls. The actual
 	// window is jittered ±1.5s by pollWindow() to avoid a predictable
@@ -48,7 +48,7 @@ const (
 
 	// coalesceWindow lets us gather a few more frames before responding, which
 	// improves throughput for video streams under higher RTT links.
-	coalesceWindow = 25 * time.Millisecond
+	coalesceWindow = 15 * time.Millisecond
 
 	// coalesceWindowBusy is used when many sessions are active concurrently:
 	// under high fan-out the next batch fills within a few ms, so 3ms of
@@ -56,19 +56,19 @@ const (
 	// session count is above busySessionThreshold and b) the current batch
 	// is not already large (>= maxDrainFramesPerBatch/2) — large batches
 	// are bulk-dominant and benefit more from full coalesce.
-	coalesceWindowBusy = 10 * time.Millisecond
+	coalesceWindowBusy = 5 * time.Millisecond
 
 	// smallBatchThreshold is the total payload size below which a drain batch
 	// is considered interactive and skips coalescing for immediate delivery.
 	// Batches smaller than this (page loads, real-time feeds) get sent
 	// immediately; larger batches (downloads, video) still benefit from coalescing.
-	smallBatchThreshold = 768 * 1024
+	smallBatchThreshold = 256 * 1024
 
 	// coalesceMinFrames is the minimum number of frames in a drain before we
 	// bother waiting coalesceWindow. Batches at or below this threshold are
 	// almost certainly interactive (TLS handshake, HTTP control frames) and
 	// adding 10ms per hop compounds visibly across round-trips.
-	coalesceMinFrames = 4
+	coalesceMinFrames = 2
 
 	// maxDrainFramesPerSession keeps one hot session from dominating an entire
 	// response batch when many interactive sessions are active concurrently.
