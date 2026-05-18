@@ -62,7 +62,7 @@ const (
 	// is considered interactive and skips coalescing for immediate delivery.
 	// Batches smaller than this (page loads, real-time feeds) get sent
 	// immediately; larger batches (downloads, video) still benefit from coalescing.
-	smallBatchThreshold = 128 * 1024
+	smallBatchThreshold = 256 * 1024
 
 	// coalesceMinFrames is the minimum number of frames in a drain before we
 	// bother waiting coalesceWindow. Batches at or below this threshold are
