@@ -1,0 +1,58 @@
+{
+  "ref": "HEAD",
+  "commit": "2dc4ac8",
+  "go_version": "go1.22.10",
+  "host": {
+    "os": "linux",
+    "arch": "amd64",
+    "ncpu": 2
+  },
+  "started_at": "2026-05-21T10:48:14Z",
+  "duration_ms": 34854,
+  "scenarios": {
+    "idle_overhead_15s": {
+      "client_cpu_max": 6.7,
+      "client_cpu_mean": 5.13,
+      "duration_ms": 15000,
+      "samples": 30,
+      "server_cpu_max": 5,
+      "server_cpu_mean": 3.76,
+      "sessions": 50
+    },
+    "sessions_per_sec": {
+      "duration_ms": 10051,
+      "fail": 0,
+      "ok": 419,
+      "per_sec": 41.69
+    },
+    "throughput_down_8MB_1session": {
+      "bytes": 8388608,
+      "duration_ms": 81,
+      "mb_per_sec": 98.22
+    },
+    "throughput_up_1MB_1session": {
+      "bytes": 1048576,
+      "duration_ms": 167,
+      "mb_per_sec": 5.96
+    },
+    "throughput_up_8MB_1session": {
+      "bytes": 8388608,
+      "duration_ms": 825,
+      "mb_per_sec": 9.69
+    },
+    "throughput_up_8MB_4sessions": {
+      "bytes_per_session": 8388608,
+      "duration_ms": 981,
+      "mb_per_sec": 32.6,
+      "sessions": 4,
+      "total_bytes": 33554432
+    },
+    "ttfb_p50_p95": {
+      "mean_us": 152527,
+      "n": 50,
+      "p50_us": 152421,
+      "p95_us": 153011,
+      "p99_us": 153548
+    }
+  }
+}
